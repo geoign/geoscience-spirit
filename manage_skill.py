@@ -4,14 +4,16 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
+import stat
 import sys
 import zipfile
 from pathlib import Path
 
 SKILL_NAME = "geoscience-spirit"
-NAME_PATTERN = re.compile(r"^[a-z0-9-]+$")
+NAME_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MAX_NAME_LEN = 64
 MAX_DESC_LEN = 1024
 
@@ -130,9 +132,9 @@ def validate_skill() -> tuple[dict[str, str], str]:
         raise ValueError("Frontmatter 'name' is required.")
     if len(name) > MAX_NAME_LEN:
         raise ValueError(f"Frontmatter 'name' exceeds {MAX_NAME_LEN} chars ({len(name)}).")
-    if not NAME_PATTERN.match(name):
+    if not NAME_PATTERN.fullmatch(name):
         raise ValueError(
-            f"Frontmatter 'name' ({name!r}) must contain only lowercase letters, digits, and hyphens."
+            f"Frontmatter 'name' ({name!r}) must contain only lowercase letters, digits, and single hyphens between them."
         )
     if name != SKILL_DIR.name:
         raise ValueError(
@@ -212,11 +214,27 @@ def cmd_build(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _clear_read_only(root: Path) -> None:
+    """Make a tree writable.
+
+    OneDrive marks synced folders read-only, copytree() carries that attribute over,
+    and Windows then refuses to remove the installed folder.
+    """
+    for path in (root, *root.rglob("*")):
+        os.chmod(path, path.stat().st_mode | stat.S_IWRITE)
+
+
+def _remove_tree(root: Path) -> None:
+    _clear_read_only(root)
+    shutil.rmtree(root)
+
+
 def _copy_skill_tree(src: Path, dst: Path) -> None:
     if dst.exists():
-        shutil.rmtree(dst)
+        _remove_tree(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(src, dst)
+    _clear_read_only(dst)
 
 
 def cmd_install(args: argparse.Namespace) -> int:
@@ -231,10 +249,10 @@ def cmd_install(args: argparse.Namespace) -> int:
 
         if mode == "plugin":
             if dest.exists():
-                shutil.rmtree(dest)
+                _remove_tree(dest)
             (dest / "skills").mkdir(parents=True, exist_ok=True)
             shutil.copy2(PLUGIN_JSON, dest / "plugin.json")
-            shutil.copytree(SKILL_DIR, dest / "skills" / SKILL_NAME)
+            _copy_skill_tree(SKILL_DIR, dest / "skills" / SKILL_NAME)
         else:
             _copy_skill_tree(SKILL_DIR, dest)
 
@@ -253,7 +271,7 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
             print(f"[DRY-RUN] Would remove -> {dest}")
             continue
         if dest.exists():
-            shutil.rmtree(dest)
+            _remove_tree(dest)
             print(f"[OK] Removed ({target}) -> {dest}")
         else:
             print(f"[SKIP] Not installed ({target}) -> {dest}")
@@ -356,7 +374,7 @@ def main() -> int:
             return cmd_uninstall(args)
         if args.command == "status":
             return cmd_status(args)
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
     return 0

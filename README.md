@@ -66,7 +66,7 @@ python -X utf8 manage_skill.py build
   python -X utf8 manage_skill.py install --target project-claude --project "D:\path\to\project"
   ```
 - **Claude.ai / Claude Desktop（Web・デスクトップアプリの Skills 機能）**
-  `build` で生成される `dist/geoscience-spirit.zip` を、Claude の **Settings > Capabilities > Skills** からアップロードします。
+  `build` で生成される `dist/geoscience-spirit.zip` を、Claude のサイドバーの **Plugins**（claude.ai/plugins）> **Add** > **Upload plugin** からアップロードします。サイドバーに **Customize** が出る旧画面では、**Customize > Skills** の「+」> **Create skill** > **Upload a skill** を使います。
 - **Claude Projects**
   `dist/geoscience_spirit_prompt.md` を Project Instructions に貼り付けて使うこともできます。
 
