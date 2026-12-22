@@ -1,0 +1,81 @@
+# geoscience-spirit
+
+地球科学（地質・火山・地震・地球化学・地球物理・気象海洋・古生物・惑星科学など）のデータを解析・解釈し、作業仮説を検討するための AI スキル（Agent Skills 標準準拠）です。
+
+少数標本・非均質・非独立・残存や観測の偏りを持つデータに対し、`p` 値による機械的な判決を避け、**物理・地質の仕組みから掘り下げるアクセル**と**過学習・重複カウント・後付け解釈を止めるブレーキ**の両方を AI に持たせます。
+
+## ディレクトリ構成
+
+```text
+geoscience_spirit/
+├── skills/
+│   └── geoscience-spirit/
+│       └── SKILL.md          # 正本（Gemini / Claude 共通 Agent Skills 形式）
+├── plugin.json               # Antigravity プラグイン用マニフェスト
+├── .agents/
+│   └── skills.json           # このリポジトリ自体を開いたときのスキル認識設定
+├── manage_skill.py           # 検証・ZIP/プロンプト生成・各環境への導入スクリプト（標準ライブラリのみ）
+├── AGENTS.md                 # リポジトリ編集・運用規約
+└── dist/                     # build で生成（Git 管理外）
+    ├── geoscience-spirit.zip          # Claude.ai / Claude Desktop アップロード用
+    └── geoscience_spirit_prompt.md    # Gemini Gems / Claude Projects 貼り付け用（frontmatter 除去済）
+```
+
+## 検証と配布ファイルのビルド
+
+`SKILL.md` を編集したら、以下のコマンドで仕様検証（文字数上限・禁止文字・UTF-8 BOM なし等）と配布物生成を行います。
+
+```powershell
+python -X utf8 manage_skill.py check
+python -X utf8 manage_skill.py build
+```
+
+## 各 AI 環境への導入方法
+
+### 1. Gemini（Antigravity / Gemini CLI / Gems）
+
+- **Antigravity（グローバルプラグインとして導入・推奨）**
+  設定画面の Plugins 一覧から ON/OFF を切り替えられます。
+  ```powershell
+  python -X utf8 manage_skill.py install --target antigravity-plugin
+  ```
+- **Antigravity（グローバルスキルとして直接導入）**
+  ```powershell
+  python -X utf8 manage_skill.py install --target antigravity
+  ```
+- **Gemini CLI（グローバルスキル）**
+  ```powershell
+  python -X utf8 manage_skill.py install --target gemini-cli
+  ```
+- **個別プロジェクトだけに導入（`.agents/skills/geoscience-spirit/`）**
+  ```powershell
+  python -X utf8 manage_skill.py install --target project-gemini --project "D:\path\to\project"
+  ```
+- **Gemini Gems / Google AI Studio**
+  `build` で生成される `dist/geoscience_spirit_prompt.md` の内容をカスタム指示（System Instructions）に貼り付けます。
+
+### 2. Claude（Claude Code / Claude.ai / Claude Desktop）
+
+- **Claude Code（グローバルスキル：`~/.claude/skills/geoscience-spirit/`）**
+  自動呼び出しのほか、`/geoscience-spirit` スラッシュコマンドとしても利用できます。
+  ```powershell
+  python -X utf8 manage_skill.py install --target claude-code
+  ```
+- **Claude Code（個別プロジェクト：`<project>/.claude/skills/geoscience-spirit/`）**
+  ```powershell
+  python -X utf8 manage_skill.py install --target project-claude --project "D:\path\to\project"
+  ```
+- **Claude.ai / Claude Desktop（Web・デスクトップアプリの Skills 機能）**
+  `build` で生成される `dist/geoscience-spirit.zip` を、Claude の **Settings > Capabilities > Skills** からアップロードします。
+- **Claude Projects**
+  `dist/geoscience_spirit_prompt.md` を Project Instructions に貼り付けて使うこともできます。
+
+## 同期状態の確認・アンインストール
+
+```powershell
+# 導入先と正本（SKILL.md）が一致しているか確認
+python -X utf8 manage_skill.py status --target antigravity-plugin claude-code
+
+# アンインストール
+python -X utf8 manage_skill.py uninstall --target antigravity-plugin
+```
