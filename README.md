@@ -110,3 +110,7 @@ python -X utf8 manage_skill.py status --target codex antigravity-plugin claude-c
 python -X utf8 manage_skill.py uninstall --target antigravity-plugin
 python -X utf8 manage_skill.py uninstall --target codex
 ```
+
+## ライセンス
+
+[MIT License](LICENSE)
