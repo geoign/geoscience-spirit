@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate, package, and install the geoscience-spirit skill across Gemini and Claude."""
+"""Validate, package, and install geoscience-spirit for Codex, Gemini, and Claude."""
 
 from __future__ import annotations
 
@@ -20,6 +20,9 @@ MAX_DESC_LEN = 1024
 REPO_ROOT = Path(__file__).resolve().parent
 SKILL_DIR = REPO_ROOT / "skills" / SKILL_NAME
 SKILL_MD = SKILL_DIR / "SKILL.md"
+CODEX_UI = Path("agents/openai.yaml")
+SHARED_PROJECT_TARGETS = ("project-codex", "project-gemini")
+UI_TARGETS = ("codex", *SHARED_PROJECT_TARGETS)
 PLUGIN_JSON = REPO_ROOT / "plugin.json"
 DIST_DIR = REPO_ROOT / "dist"
 
@@ -112,7 +115,7 @@ def parse_frontmatter(raw_text: str) -> tuple[dict[str, str], str]:
 
 
 def validate_skill() -> tuple[dict[str, str], str]:
-    """Validate SKILL.md against Claude and Gemini Agent Skills specifications."""
+    """Validate the shared SKILL.md for Codex, Gemini, and Claude."""
     if not SKILL_MD.is_file():
         raise ValueError(f"Missing skill file: {SKILL_MD}")
 
@@ -162,6 +165,8 @@ def validate_skill() -> tuple[dict[str, str], str]:
 def resolve_target_path(target: str, project_dir: Path | None) -> tuple[Path, str]:
     """Return (destination_path, mode) where mode is 'skill' or 'plugin'."""
     home = Path.home()
+    if target == "codex":
+        return home / ".agents" / "skills" / SKILL_NAME, "skill"
     if target == "antigravity-plugin":
         return home / ".gemini" / "config" / "plugins" / SKILL_NAME, "plugin"
     if target == "antigravity":
@@ -170,11 +175,11 @@ def resolve_target_path(target: str, project_dir: Path | None) -> tuple[Path, st
         return home / ".gemini" / "skills" / SKILL_NAME, "skill"
     if target == "claude-code":
         return home / ".claude" / "skills" / SKILL_NAME, "skill"
-    if target in ("project-gemini", "project-claude"):
+    if target in (*SHARED_PROJECT_TARGETS, "project-claude"):
         if project_dir is None:
             raise ValueError(f"--project <DIR> is required when --target={target}.")
         proj = project_dir.expanduser().resolve()
-        if target == "project-gemini":
+        if target in SHARED_PROJECT_TARGETS:
             return proj / ".agents" / "skills" / SKILL_NAME, "skill"
         return proj / ".claude" / "skills" / SKILL_NAME, "skill"
     raise ValueError(f"Unknown target: {target}")
@@ -200,7 +205,7 @@ def cmd_build(_args: argparse.Namespace) -> int:
     zip_path = DIST_DIR / f"{SKILL_NAME}.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for file_path in sorted(SKILL_DIR.rglob("*")):
-            if not file_path.is_file() or file_path.name.startswith("."):
+            if not file_path.is_file() or file_path.name.startswith(".") or file_path == SKILL_DIR / CODEX_UI:
                 continue
             rel_posix = file_path.relative_to(SKILL_DIR.parent).as_posix()
             zf.writestr(rel_posix, file_path.read_bytes())
@@ -229,20 +234,37 @@ def _remove_tree(root: Path) -> None:
     shutil.rmtree(root)
 
 
-def _copy_skill_tree(src: Path, dst: Path) -> None:
+def _copy_skill_tree(src: Path, dst: Path, *, include_ui: bool = False) -> None:
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        if include_ui:
+            return set()
+        root = Path(directory)
+        ui = src / CODEX_UI
+        if root == ui.parent:
+            return {ui.name}
+        if root == src and ui.is_file() and not any(p != ui for p in ui.parent.iterdir()):
+            return {ui.parent.name}
+        return set()
+
     if dst.exists():
         _remove_tree(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dst)
+    shutil.copytree(src, dst, ignore=ignore)
     _clear_read_only(dst)
 
 
 def cmd_install(args: argparse.Namespace) -> int:
     validate_skill()
+    if any(t in UI_TARGETS for t in args.target) and not (SKILL_DIR / CODEX_UI).is_file():
+        raise ValueError(f"Missing Codex UI metadata: {SKILL_DIR / CODEX_UI}")
     project_dir = Path(args.project) if args.project else None
 
+    installed = set()
     for target in args.target:
         dest, mode = resolve_target_path(target, project_dir)
+        if dest in installed:
+            continue
+        installed.add(dest)
         if args.dry_run:
             print(f"[DRY-RUN] Would install ({mode}) -> {dest}")
             continue
@@ -254,7 +276,7 @@ def cmd_install(args: argparse.Namespace) -> int:
             shutil.copy2(PLUGIN_JSON, dest / "plugin.json")
             _copy_skill_tree(SKILL_DIR, dest / "skills" / SKILL_NAME)
         else:
-            _copy_skill_tree(SKILL_DIR, dest)
+            _copy_skill_tree(SKILL_DIR, dest, include_ui=target in UI_TARGETS)
 
         print(f"[OK] Installed ({target}) -> {dest}")
     return 0
@@ -298,6 +320,10 @@ def cmd_status(args: argparse.Namespace) -> int:
             state = "installed" if installed_md.is_file() else "not installed"
             if state == "installed" and SKILL_MD.is_file():
                 in_sync = installed_md.read_bytes() == SKILL_MD.read_bytes()
+                if target in UI_TARGETS:
+                    ui = dest / CODEX_UI
+                    in_sync = (in_sync and ui.is_file() and (SKILL_DIR / CODEX_UI).is_file()
+                               and ui.read_bytes() == (SKILL_DIR / CODEX_UI).read_bytes())
                 state += " (in sync)" if in_sync else " (OUT OF SYNC)"
             print(f"  {target:18s}: {state} -> {dest}")
     return 0
@@ -305,7 +331,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Manage the geoscience-spirit skill for Gemini and Claude."
+        description="Manage the geoscience-spirit skill for Codex, Gemini, and Claude."
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -316,11 +342,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     target_choices = [
+        "codex",
         "antigravity-plugin",
         "antigravity",
         "gemini-cli",
         "claude-code",
-        "project-gemini",
+        *SHARED_PROJECT_TARGETS,
         "project-claude",
     ]
 
@@ -332,7 +359,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Target environment(s) to install into.",
     )
-    p_install.add_argument("--project", help="Target project root (for project-gemini / project-claude).")
+    p_install.add_argument("--project", help="Target project root for project-* targets.")
     p_install.add_argument("--dry-run", action="store_true", help="Print actions without writing files.")
 
     p_uninstall = sub.add_parser("uninstall", help="Remove the installed skill from target environment(s).")
@@ -343,7 +370,7 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Target environment(s) to remove from.",
     )
-    p_uninstall.add_argument("--project", help="Target project root (for project-gemini / project-claude).")
+    p_uninstall.add_argument("--project", help="Target project root for project-* targets.")
     p_uninstall.add_argument("--dry-run", action="store_true", help="Print actions without deleting files.")
 
     p_status = sub.add_parser("status", help="Show build status and optional target sync status.")
@@ -353,7 +380,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=target_choices,
         help="Optional target environment(s) to inspect.",
     )
-    p_status.add_argument("--project", help="Target project root (for project-gemini / project-claude).")
+    p_status.add_argument("--project", help="Target project root for project-* targets.")
 
     return parser
 

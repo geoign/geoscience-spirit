@@ -1,0 +1,4 @@
+interface:
+  display_name: "Geoscience Spirit"
+  short_description: "地球科学のデータを読み解き、作業仮説と次の観測を検討する"
+  default_prompt: "$geoscience-spirit を使って、観察事実から競合する仮説を比べ、次に何を調べれば見分けられるか提案してください。"

@@ -1,7 +1,7 @@
 # AGENTS.md — geoscience_spirit リポジトリ運用規約
 
 ## 1. 正本（Single Source of Truth）
-- スキル本文およびメタデータの唯一の正本は `skills/geoscience-spirit/SKILL.md` とする。
+- スキル本文および共通メタデータの唯一の正本は `skills/geoscience-spirit/SKILL.md` とする。Codex の表示設定だけは同じディレクトリの `agents/openai.yaml` で管理する。
 - `dist/` 配下（Claude アップロード用 `geoscience-spirit.zip` および素のプロンプト `geoscience_spirit_prompt.md`）は `manage_skill.py build` による生成物であり、直接編集しない。
 
 ## 2. 文体と設計原則
@@ -14,7 +14,7 @@
 - **例は指針を守る**: 例1・例2 の答えも、本文が求めること（切り口の数、見分けられる効果の大きさ、競合する説明など）を満たす。数値を変えるときは、標本数と相関係数・p 値・区間が互いに合うかを計算して確かめる。
 - **例示の均衡**: 隠れた関係を掘り起こす例（例1）と、見かけの有意相関をブレーキで退ける例（例2）の双方を維持し、AI が「常に相関を見つけ出そうとするバイアス」に陥るのを防ぐ。
 
-## 3. Gemini / Claude 共通仕様（Frontmatter 制約）
+## 3. Codex / Gemini / Claude 共通仕様（Frontmatter 制約）
 - `name` はディレクトリ名と一致する `geoscience-spirit`（英小文字・数字・ハイフンのみ、64文字以内。ハイフンは先頭・末尾・連続不可）。
 - `description` は 1,024 文字以内、かつ `<` や `>` を含めない（Claude のスキルバリデータ制約と Agent Skills 標準の双方を満たすため）。
 - `description` の冒頭 40 字ほどで用途（データ解析・解釈・仮説の検討）を言い切る。スキルの多い環境では一覧の説明文が途中で切られるため、分野名の列挙から始めない。
